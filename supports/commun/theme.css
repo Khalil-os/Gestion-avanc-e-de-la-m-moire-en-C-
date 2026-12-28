@@ -1,0 +1,44 @@
+/* Identité visuelle commune au rapport et au diaporama. */
+:root {
+  --encre:#10102b; --papier:#f8f7ff; --violet:#5c41bb; --lilas:#bda9ff;
+  --brume:#e9e4ff; --peche:#ffad91; --soleil:#fff1a5; --gris:#56546e;
+  --sans:"Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --serif:Georgia, "Times New Roman", serif;
+  --mono:Consolas, "Liberation Mono", monospace;
+}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,pre,figure,dl,dt,dd{margin:0}
+body{color:var(--encre);font-family:var(--sans);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1,h2,h3{font-weight:700;letter-spacing:-.047em;line-height:1.06;text-wrap:balance}
+em{font-family:var(--serif);font-weight:400;letter-spacing:-.055em}
+code,pre,kbd,.mono,.label{font-family:var(--mono)}
+code{font-size:.95em;letter-spacing:-.025em}
+pre{white-space:pre;tab-size:4;line-height:1.5;letter-spacing:-.025em}
+.label{font-weight:600;letter-spacing:.09em;text-transform:uppercase}
+a{color:inherit;text-underline-offset:.18em}
+.brand{font-weight:700;letter-spacing:-.06em}
+.brand i{font-style:normal;color:var(--accent)}
+.paper,.mist,.night,.plum,.sunset{color:var(--fg);background:var(--bg)}
+.paper{--fg:var(--encre);--bg:var(--papier);--accent:var(--violet);--sub:var(--gris)}
+.mist{--fg:var(--encre);--bg:var(--brume);--accent:#5b40b6;--sub:#494565}
+.night{--fg:var(--papier);--bg:var(--encre);--accent:var(--lilas);--sub:#c9c7e3}
+.plum{--fg:white;--bg:#47289e;--accent:var(--soleil);--sub:#e8e3fc}
+.sunset{--fg:var(--encre);--bg:#ffc1a8;--accent:#542363;--sub:#572c47}
+.accent,em{color:var(--accent)}
+.quiet{color:var(--sub)}
+.pix{image-rendering:pixelated}
+.listing{background:#181637;color:#f6f3ff;border-left:.12em solid var(--lilas)}
+.listing .kw{color:#ffb799}
+.listing .fn{color:#fff1a5}
+.listing .tp{color:#c2b2ff}
+.listing .cm{color:#b3adc9;font-style:italic}
+.listing .line{display:block;min-height:1.5em}
+.listing .hot{background:#423760;color:white;box-shadow:-.55em 0 #423760,.55em 0 #423760}
+table{border-collapse:collapse;width:100%;text-align:left;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid color-mix(in srgb,currentColor 22%,transparent)}
+th{color:var(--accent);font-weight:600}
+@media print{
+  *{animation:none!important;transition:none!important;box-shadow:none!important}
+  .screen{display:none!important}
+  body{margin:0;background:none}
+}

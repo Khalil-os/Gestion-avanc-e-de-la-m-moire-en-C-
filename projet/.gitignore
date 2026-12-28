@@ -1,0 +1,4 @@
+bin/
+build/
+*.o
+paysage.bmp

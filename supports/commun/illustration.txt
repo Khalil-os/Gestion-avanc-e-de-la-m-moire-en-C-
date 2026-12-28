@@ -1,0 +1,1 @@
+Le fichier couverture.png est une illustration de la mémoire inspirée de paysage.bmp, créée avec l’outil de génération d’images d’OpenAI. Le programme C++ produit uniquement le paysage en pixels. Les résultats et les mesures portent sur la trame réelle.

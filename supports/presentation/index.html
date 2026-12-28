@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#10102b">
+  <title>Trame — Gestion avancée de la mémoire en C++</title>
+  <link rel="stylesheet" href="../commun/theme.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="deck" aria-label="Présentation du sujet A">
+  <section class="night cover" data-part="Introduction" data-title="Gestion avancée de la mémoire en C++">
+    <div class="top"><span class="brand">trame<i>.</i></span><span class="label">Sujet A / 2026–2027</span></div>
+    <h1>Gestion avancée<br>de la <em>mémoire</em><br>en C++</h1>
+    <div class="authors"><b class="label" data-groupe></b><div data-equipe></div></div>
+    <div class="art"><img src="../commun/couverture.png" alt="Illustration d’un paysage en relief au-dessus de puces mémoire"></div>
+    <aside>Présentez les trois membres du groupe Trame et le sujet A. Nous avons choisi de créer une petite image pour rendre visible ce qui arrive à un objet en mémoire.</aside>
+  </section>
+
+  <section class="plum question" data-part="Problème">
+    <div class="centered">
+      <h2>Qui libère la mémoire<br>si le rendu <em>s’arrête</em> ?</h2>
+      <p>Le programme réserve de la mémoire pour une image.<br>L’utilisateur annule le rendu avant le premier pixel.</p>
+    </div>
+    <aside>Posez la question avant de donner la réponse. Le retour anticipé est une situation normale dans un logiciel. Que devient l’adresse de l’image quand la fonction se termine ?</aside>
+  </section>
+
+  <section class="paper" data-part="Le cas étudié">
+    <div class="duo frame">
+      <div><h2>Une image<br>en mémoire</h2>
+        <p>La classe <code>Trame</code> contient 128 × 128 pixels. Chaque pixel occupe trois octets, un par composante RVB.</p>
+        <div class="metric"><strong data-count="48">48</strong> Kio</div>
+        <p class="formula">128 × 128 × 3 = 49 152 octets de pixels</p>
+      </div>
+      <figure><div class="sample"><img class="pix" src="../commun/paysage.bmp" alt="Paysage de montagne au coucher du soleil produit par le programme C++"><span></span></div>
+      <figcaption class="mono" id="pixel">paysage.bmp / 128 × 128 px</figcaption></figure>
+    </div>
+    <aside>Déplacez la souris sur le paysage pour lire une couleur. Un kibioctet contient 1 024 octets. Les 48 Kio concernent les pixels seuls. Le compteur et les autres données n’entrent pas dans ce calcul.</aside>
+  </section>
+
+  <section class="night" data-part="Durée de vie">
+    <h2>Objet local et objet dynamique</h2>
+    <div class="compare">
+      <div><h3>Stockage automatique</h3>
+        <pre data-code="">Trame locale(suivi);</pre>
+        <p>La sortie du bloc déclenche la destruction de <code>locale</code>.</p>
+      </div>
+      <div><h3>Stockage dynamique</h3>
+        <pre data-code="">Trame* p = new Trame(suivi);</pre>
+        <p>Le pointeur local <code>p</code> disparaît à la sortie du bloc. La trame reste en vie jusqu’à sa destruction.</p>
+      </div>
+    </div>
+    <p class="bottomline">Un pointeur brut contient une adresse. Sa destruction ne libère pas l’objet pointé.</p>
+    <aside>Dans les implémentations courantes, on parle de pile pour les variables locales et de tas pour les allocations dynamiques. L’important ici est la différence de durée de vie. Cette seconde ligne demande un delete correspondant.</aside>
+  </section>
+
+  <section class="paper" data-part="Allocation dynamique">
+    <h2>Le cycle de vie d’une trame</h2>
+    <div class="duo reading">
+      <pre data-code="cycle" class="flow"></pre>
+      <dl class="steps">
+        <div><dt>01</dt><dd><b>Création</b><p><code>new</code> réserve la mémoire, construit la trame et renvoie son adresse.</p></dd></div>
+        <div><dt>02</dt><dd><b>Utilisation</b><p>Le programme dessine le paysage et additionne les composantes RVB.</p></dd></div>
+        <div><dt>03</dt><dd><b>Destruction</b><p><code>delete p</code> appelle le destructeur, puis libère le stockage.</p></dd></div>
+      </dl>
+    </div>
+    <aside>Le programme alloue une seule Trame. Le tableau fait partie de cet objet. On utilise donc delete p. Après cette instruction, il ne faut plus lire les pixels via p.</aside>
+  </section>
+
+  <section class="mist" data-part="Organisation du code">
+    <h2>Les quatre classes du projet</h2>
+    <dl class="files">
+      <div><dt>Trame</dt><dd>Contient les pixels et signale sa création et sa destruction.</dd></div>
+      <div><dt>Suivi</dt><dd>Compte les trames créées, détruites et encore vivantes.</dd></div>
+      <div><dt>Paysage</dt><dd>Dessine dans la trame que lui prête le programme.</dd></div>
+      <div><dt>Atelier</dt><dd>Exécute le même rendu en gestion manuelle ou automatique.</dd></div>
+    </dl>
+    <p class="bottomline"><code>main.cpp</code> lance les scénarios de <code>tests/Scenarios.cpp</code>.</p>
+    <aside>Chaque classe possède un dossier avec son fichier .h et son fichier .cpp. Paysage reçoit une référence et ne possède jamais l’image. Passez la parole à Khalil pour montrer comment mesurer la durée de vie.</aside>
+  </section>
+
+  <section class="night" data-part="Instrumentation">
+    <h2>Comment compter les trames vivantes ?</h2>
+    <div class="duo reading">
+      <pre data-code="suivi" data-hot="3,7"></pre>
+      <div><h3>Un compteur par essai</h3>
+      <p>Le constructeur signale chaque création à <code>Suivi</code>. Le destructeur lui signale la fin de vie.</p>
+      <p>Le test conserve le compteur après le retour de la fonction.</p>
+      <p class="equation">vivantes = créations − destructions</p></div>
+    </div>
+    <aside>Présentez-vous. Dans Trame.cpp, montrez les deux appels au compteur. Le compteur existe avant la trame et lui survit. Nous pouvons donc lire le bilan sans accéder à une image détruite.</aside>
+  </section>
+
+  <section class="paper" data-part="Version manuelle">
+    <h2>La libération manuelle</h2>
+    <div class="duo reading">
+      <pre data-code="manuel" data-hot="1,7"></pre>
+      <div><h3>Quand le rendu aboutit</h3>
+        <p><code>annule</code> vaut <code>false</code>. Le programme calcule la somme des couleurs avant d’exécuter <code>delete p</code>.</p>
+        <p>Le test garde une copie de l’adresse dans <code>secours</code>. Après la destruction, le programme la remet à <code>nullptr</code>.</p>
+      </div>
+    </div>
+    <aside>Le paramètre Trame*& secours permet de modifier le pointeur du test. Expliquez que ce mécanisme sert seulement à observer la version fragile. Sur le chemin normal, le test reçoit nullptr, ce qui évite une double libération.</aside>
+  </section>
+
+  <section class="sunset" data-part="Risque de fuite">
+    <h2>Le retour qui saute <code>delete</code></h2>
+    <div class="duo reading">
+      <div><pre data-code="fuite" data-hot="2" class="skipped"></pre>
+        <p class="small">Exemple simplifié sans l’adresse de secours.</p></div>
+      <div><div class="metric"><strong>1</strong> trame vivante</div>
+        <p>Si <code>annule</code> vaut <code>true</code>, la fonction retourne aussitôt. La variable <code>p</code> disparaît avec la seule adresse de la trame.</p>
+        <p>La mémoire reste réservée et le programme ne peut plus la récupérer.</p>
+      </div>
+    </div>
+    <aside>Il s’agit ici du cas sans secours. Dans le vrai test, l’adresse reste accessible. Nous mesurons la trame encore vivante avant de la détruire, ce qui permet de reproduire le défaut sans laisser de fuite.</aside>
+  </section>
+
+  <section class="night" data-part="Correction">
+    <h2>Un propriétaire pour la trame</h2>
+    <div class="duo correction">
+      <pre data-code="auto" data-hot="1"></pre>
+      <div><h3>Le principe RAII</h3>
+        <p><code>std::make_unique</code> crée la trame et confie sa propriété à un <code>std::unique_ptr</code> local.</p>
+        <p>À chaque sortie du bloc, le destructeur de <code>p</code> détruit la trame et libère sa mémoire.</p>
+      </div>
+    </div>
+    <p class="bottomline">RAII signifie <i lang="en">Resource Acquisition Is Initialization</i>.</p>
+    <aside>La durée de vie du propriétaire local commande celle de la ressource. Le pointeur intelligent est le seul propriétaire. Le dessin et la somme restent identiques. make_unique figure dans la bibliothèque standard depuis C++14.</aside>
+  </section>
+
+  <section class="mist simulation" data-part="Démonstration">
+    <h2>L’annulation, étape par étape</h2>
+    <div class="sim-body">
+      <div><div class="label" id="stage">Étape 4 / 4</div>
+        <h3 id="event">Retour à l’appelant</h3>
+        <p id="detail">Le test observe une trame en gestion manuelle et aucune avec RAII. Il peut maintenant libérer la trame de secours.</p>
+        <div class="actions screen">
+          <button id="run" type="button">Rejouer</button>
+          <button id="step" type="button">Étape suivante</button>
+        </div>
+      </div>
+      <table aria-label="Nombre de trames vivantes" aria-live="polite">
+        <thead><tr><th>Version</th><th>Trames vivantes</th></tr></thead>
+        <tbody><tr><td>Manuelle</td><td id="raw">1</td></tr>
+        <tr><td>RAII</td><td id="safe">0</td></tr></tbody>
+      </table>
+    </div>
+    <p class="bottomline">La mesure précède le nettoyage de secours du test.</p>
+    <aside>La simulation illustre le second scénario. Relancez-la ou avancez pas à pas. Montrez le moment précis où le nombre de trames vivantes diverge. Le test C++ fournira ensuite les mesures réelles.</aside>
+  </section>
+
+  <section class="paper" data-part="Protocole">
+    <h2>La mesure avant le nettoyage</h2>
+    <pre data-code="controle" data-hot="3" class="wide"></pre>
+    <div class="twocol">
+      <p><b>Avant le nettoyage</b>Le test copie le compteur juste après le retour de la version manuelle.</p>
+      <p><b>Après le nettoyage</b>Il libère la trame restante, puis vérifie que le compteur revient à zéro.</p>
+    </div>
+    <aside>Expliquez que delete nullptr est sans effet. Si on lisait uniquement le compteur après le nettoyage, les deux versions sembleraient identiques. Younes va présenter la compilation et les résultats.</aside>
+  </section>
+
+  <section class="night" data-part="Exécution">
+    <h2>Compilation et exécution</h2>
+    <div class="duo reading">
+      <pre data-code="commandes"></pre>
+      <div><h3>Windows et MinGW</h3>
+        <p>Dans le dossier <code>projet</code>, le script compile les sources avec <code>g++ -std=c++14</code>.</p>
+        <p>Chaque test renvoie un code de sortie nul en cas de succès. La dernière commande produit <code>paysage.bmp</code>.</p>
+      </div>
+    </div>
+    <p class="bottomline">Sans argument, <code>memoire.exe</code> exécute les deux tests.</p>
+    <aside>Présentez-vous. Montrez les commandes PowerShell à lancer dans le dossier projet. Pendant la partie en direct, recompilez devant la caméra avant de refaire chaque essai.</aside>
+  </section>
+
+  <section class="paper" data-part="Test 1">
+    <h2>Le rendu complet</h2>
+    <div class="normal">
+      <div><p>Les deux versions dessinent la même scène et libèrent leur trame avant le retour.</p>
+        <table><thead><tr><th>Version</th><th>Créations</th><th>Destructions</th><th>Vivantes</th></tr></thead>
+        <tbody><tr><td>Manuelle</td><td>1</td><td>1</td><td>0</td></tr><tr><td>RAII</td><td>1</td><td>1</td><td>0</td></tr></tbody></table>
+        <p class="accent"><b>Somme RVB identique</b><br><span class="number" data-count="4377737">4 377 737</span></p>
+      </div>
+      <figure><img class="pix" src="../commun/paysage.bmp" alt="Image de référence du test de rendu"><figcaption>Sortie de la commande <code>--image</code></figcaption></figure>
+    </div>
+    <aside>Le résultat de l’addition des composantes est 4 377 737. Cette somme permet de repérer une différence grossière, mais deux images différentes peuvent produire la même somme. Le test exige une somme positive identique.</aside>
+  </section>
+
+  <section class="night" data-part="Test 2">
+    <h2>L’annulation après l’allocation</h2>
+    <p class="intro">La fonction quitte le bloc avant de dessiner. La somme RVB vaut zéro.</p>
+    <table class="results"><thead><tr><th>Version au retour</th><th>Créations</th><th>Destructions</th><th>Trames vivantes</th></tr></thead>
+    <tbody><tr><td>Manuelle</td><td>1</td><td>0</td><td class="risk">1</td></tr>
+    <tr><td>RAII</td><td>1</td><td>1</td><td class="good">0</td></tr></tbody></table>
+    <p class="bottomline">En version manuelle, seul le nettoyage de secours ramène ensuite le compteur à zéro.</p>
+    <aside>Le test 2 réussit quand il retrouve le défaut attendu dans la première version et constate que la seconde le corrige. Montrez la différence entre la mesure au retour et la mesure finale.</aside>
+  </section>
+
+  <section class="plum" data-part="Interprétation">
+    <div class="centered projection">
+      <h2>Et après 100 annulations ?</h2>
+      <div class="metric"><strong>4,69</strong> Mio</div>
+      <p>Sans correction ni secours, 100 trames perdues retiendraient environ 4,69 Mio de pixels.</p>
+      <p class="formula">100 × 48 Kio = 4 800 Kio = 4,6875 Mio</p>
+    </div>
+    <aside>Il s’agit d’une projection arithmétique, pas d’une mesure du processus. Le calcul exclut la référence au compteur, l’alignement et les éventuels frais de l’allocateur.</aside>
+  </section>
+
+  <section class="night conclusion" data-part="Conclusion">
+    <div class="centered">
+      <h2>Qui libère la trame ?<br><em>Son propriétaire.</em></h2>
+      <p>Dans les deux tests, la destruction du <code>unique_ptr</code> local suffit à ramener le compteur à zéro.</p>
+      <p>Quand un objet local suffit, <code>Trame image(suivi);</code> évite même l’allocation dynamique explicite.</p>
+    </div>
+    <aside>Rappelez pourquoi nous avons choisi une allocation dynamique pour l’exercice. Dans une vraie application, on préfère un objet local quand il convient. Pour cette trame dynamique, un seul propriétaire suffit.</aside>
+  </section>
+
+  <section class="paper references" data-part="Références">
+    <h2>Sources et vérification</h2>
+    <div data-sources></div>
+    <p class="small">Les résultats proviennent de <code>tests/Scenarios.cpp</code> sous MinGW et MSVC. Le programme génère le paysage en pixels. L’illustration de couverture s’en inspire.</p>
+    <aside>Les liens renvoient à la documentation des opérations et aux recommandations de conception. Passez à l’éditeur pour commenter le code, compiler et exécuter les deux tests en direct.</aside>
+  </section>
+</main>
+<nav class="screen" aria-label="Commandes du diaporama">
+  <button id="prev" title="Précédente (←)" aria-label="Diapositive précédente">←</button>
+  <button id="menu" title="Sommaire (S)">01 / 18</button>
+  <button id="next" title="Suivante (→)" aria-label="Diapositive suivante">→</button>
+  <button id="notes" title="Notes de présentation (N)">Notes</button>
+  <button id="full" title="Plein écran (F)" aria-label="Plein écran">⛶</button>
+</nav>
+<div id="progress" class="screen"></div>
+<dialog id="panel" class="screen" aria-labelledby="panelTitle">
+  <div><h3 id="panelTitle">Sommaire</h3><button class="close" aria-label="Fermer">×</button></div>
+  <div id="content"></div>
+</dialog>
+<script src="../commun/commun.js"></script>
+<script src="pixels.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

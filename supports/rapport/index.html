@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trame — Rapport du sujet A — Gestion avancée de la mémoire en C++</title>
+<link rel="stylesheet" href="../commun/theme.css">
+<link rel="stylesheet" href="rapport.css">
+</head>
+<body>
+<main>
+  <section class="night cover">
+    <div class="headline"><span class="brand">trame<i>.</i></span><span class="label">Rapport de mini-projet / Sujet A</span></div>
+    <h1>Gestion avancée<br>de la <em>mémoire</em> en C++</h1>
+    <img src="../commun/couverture.png" alt="Un paysage en relief sur des puces mémoire">
+    <div class="credits"><div class="label"><span data-groupe></span><span>2026–2027</span></div><div data-equipe></div></div>
+  </section>
+
+  <section class="paper" data-part="Problématique">
+    <h2>Qui libère la mémoire<br>si le rendu <em>s’arrête</em> ?</h2>
+    <p class="lead">Une fonction réserve de la mémoire pour une image. Si l’utilisateur annule le rendu juste après cette allocation, le programme doit encore détruire l’image.</p>
+    <div class="scene">
+      <figure><img class="pix" src="../commun/paysage.bmp" alt="Paysage en pixels avec lac et montagnes"><figcaption>Le paysage produit par notre programme.</figcaption></figure>
+      <div><h3>Une trame de 128 × 128 pixels</h3>
+      <p>Chaque pixel contient trois composantes de huit bits, rouge, vert et bleu. La classe <code>Trame</code> les stocke dans un tableau de taille fixe.</p>
+      <p class="big">48 Kio</p>
+      <p class="mono">128 × 128 × 3 = 49 152 octets</p>
+      <p class="fine">Ce calcul couvre les pixels. L’objet contient aussi une référence au compteur.</p></div>
+    </div>
+    <h3>Ce que nous vérifions</h3>
+    <p>Nous comparons deux versions d’une même fonction. La première contient un <code>delete</code> explicite. La seconde confie la trame à un propriétaire local de type <code>std::unique_ptr&lt;Trame&gt;</code>.</p>
+    <p>Dans chaque version, nous exécutons un rendu complet puis une annulation. Le critère principal est le nombre de trames encore vivantes au retour de la fonction, avant toute intervention du test.</p>
+    <p class="key">Après chaque appel de la version corrigée, le compteur doit revenir à zéro. Le résultat du dessin doit rester identique.</p>
+  </section>
+
+  <section class="paper" data-part="Notions de C++">
+    <h2>La durée de vie d’un objet</h2>
+    <p class="lead">Un pointeur local et l’objet qu’il désigne peuvent avoir des durées de vie différentes. Cette distinction explique le risque de fuite.</p>
+    <h3>Stockage automatique et stockage dynamique</h3>
+    <pre data-code="duree" data-hot="2,4"></pre>
+    <p><code>locale</code> possède une durée de stockage automatique. Quand l’exécution sort du bloc, le programme appelle son destructeur. La variable <code>p</code> est elle aussi locale, mais elle contient l’adresse d’une autre trame.</p>
+    <p>L’expression <code>new Trame(suivi)</code> réserve le stockage nécessaire, construit la trame et fournit son adresse. La fin de la portée de <code>p</code> ne détruit pas cette trame. Dans cet exemple, <code>delete p</code> appelle son destructeur puis libère le stockage. <a href="#sources">[1, 2]</a></p>
+    <h3>Pourquoi un seul <code>delete</code> suffit</h3>
+    <p>Notre allocation porte sur un objet <code>Trame</code>. Son tableau <code>std::array</code> fait partie de cet objet. Il n’y a donc aucune allocation séparée à libérer pour ses pixels. La forme <code>delete[]</code> correspondrait à un tableau créé par <code>new[]</code>.</p>
+    <h3>Le contrat de propriété</h3>
+    <p>Le propriétaire doit assurer une seule destruction, même quand la fonction quitte le bloc plus tôt que prévu. <code>Paysage::dessiner(Trame&amp;)</code> modifie les pixels par référence. La fonction emprunte la trame pendant l’appel et ne la détruit jamais.</p>
+    <p class="key">Après <code>delete p</code>, toute lecture de la trame via ce pointeur serait invalide. Nous calculons donc la somme des couleurs avant la destruction.</p>
+  </section>
+
+  <section class="paper" data-part="Conception">
+    <h2>Les classes et leurs rôles</h2>
+    <p class="lead">Chaque classe dispose de son propre dossier sous <code>src</code>. Le fichier <code>.h</code> décrit son interface et le fichier <code>.cpp</code> contient son implémentation.</p>
+    <table class="modules">
+      <thead><tr><th>Classe</th><th>Dossier</th><th>Responsabilité</th></tr></thead>
+      <tbody>
+        <tr><td>Trame</td><td>trame/</td><td>Stocker les pixels, les additionner et écrire le BMP.</td></tr>
+        <tr><td>Suivi</td><td>suivi/</td><td>Compter les constructions et les destructions.</td></tr>
+        <tr><td>Paysage</td><td>paysage/</td><td>Dessiner la même scène pour les deux versions.</td></tr>
+        <tr><td>Atelier</td><td>atelier/</td><td>Gérer la mémoire et lancer le rendu ou l’export.</td></tr>
+      </tbody>
+    </table>
+    <h3>Une mesure indépendante de l’image</h3>
+    <p><code>main.cpp</code> choisit un scénario dans <code>tests/Scenarios.cpp</code>. Le test crée un <code>Suivi</code> avant d’appeler <code>Atelier</code>. Chaque trame reçoit une référence à ce compteur. Nous interdisons la copie de <code>Trame</code> pour éviter de fausser le décompte.</p>
+    <pre data-code="suivi" data-hot="3,7"></pre>
+    <p>Le compteur survit à la trame. Sa méthode <code>vivantes()</code> soustrait les destructions des créations. Le test lit donc le bilan sans conserver d’accès aux pixels après la destruction.</p>
+  </section>
+
+  <section class="paper" data-part="Diagnostic">
+    <h2>Le retour anticipé</h2>
+    <p class="lead">Dans la fonction <code>Atelier::manuel</code>, une seule ligne suffit à contourner la libération de la mémoire.</p>
+    <pre data-code="manuel" data-hot="4,7"></pre>
+    <p class="caption">Corps de <code>Atelier::manuel</code> dans <code>src/atelier/Atelier.cpp</code>.</p>
+    <h3>Quand le dessin se termine</h3>
+    <p>Après le calcul de la somme, <code>delete p</code> détruit la trame. La remise de <code>secours</code> à <code>nullptr</code> évite une double libération.</p>
+    <h3>Quand le dessin s’arrête</h3>
+    <p>Si <code>annule</code> vaut <code>true</code>, le premier <code>return</code> saute le dessin et le <code>delete</code>. Sans copie de l’adresse, la fonction perdrait tout accès à la trame encore vivante. <a href="#sources">[1]</a></p>
+    <h3>Comment le test récupère la trame</h3>
+    <p>Le paramètre <code>Trame*&amp; secours</code> désigne le pointeur du test. La fonction y copie l’adresse dès la création. Au retour, le test sauvegarde les compteurs, puis exécute <code>delete secours</code>. Cette instruction reste sans effet si le pointeur vaut déjà <code>nullptr</code>.</p>
+    <p class="key">La mesure révèle le défaut de la fonction manuelle. Le nettoyage de secours évite d’abandonner une allocation pendant la démonstration.</p>
+  </section>
+
+  <section class="paper" data-part="Solution">
+    <h2>La propriété exclusive</h2>
+    <p class="lead">Nous remplaçons le pointeur brut par un propriétaire local. Sa destruction assure le nettoyage de la trame sur chaque chemin de sortie.</p>
+    <pre data-code="auto" data-hot="1"></pre>
+    <p class="caption">Corps de <code>Atelier::automatique</code> dans <code>src/atelier/Atelier.cpp</code>.</p>
+    <h3>Le principe RAII</h3>
+    <p>RAII signifie <i lang="en">Resource Acquisition Is Initialization</i>. Un objet prend en charge la ressource dès son initialisation et la libère dans son destructeur. Ici, <code>std::make_unique</code> construit la trame et renvoie un <code>std::unique_ptr&lt;Trame&gt;</code>. Cette fonction est disponible depuis C++14. <a href="#sources">[3, 4]</a></p>
+    <p>Lors du rendu complet, le programme évalue <code>p-&gt;somme()</code> avant de détruire le propriétaire local. Lors de l’annulation, il prépare la valeur de retour zéro et détruit également le propriétaire. Dans les deux cas, le destructeur du <code>unique_ptr</code> libère la trame.</p>
+    <h3>Pourquoi ce choix convient</h3>
+    <p>Seule la fonction de rendu doit posséder la trame. Une référence suffit pour la dessiner. Nous n’avons donc pas besoin de partager la propriété. <a href="#sources">[5]</a></p>
+    <p>Ajouter un <code>delete</code> juste avant le premier <code>return</code> réparerait ce chemin précis. Il faudrait ensuite penser à chaque nouvelle sortie. RAII couvre aussi la sortie de portée lors de la propagation d’une exception.</p>
+    <p class="key">Nous avons choisi l’allocation dynamique pour l’étudier. Si la taille et la portée le permettent, un objet local <code>Trame image(suivi);</code> suffit aussi.</p>
+  </section>
+
+  <section class="paper" data-part="Reproduction">
+    <h2>Compilation et exécution</h2>
+    <p class="lead">Le programme utilise la bibliothèque standard C++14. Les commandes se lancent dans le dossier <code>projet</code>.</p>
+    <h3>Avec MinGW dans PowerShell</h3>
+    <p>Après vérification de <code>g++ --version</code>, le script <code>compiler.bat</code> compile les sources avec <code>-std=c++14</code> et crée <code>bin\memoire.exe</code>.</p>
+    <pre data-code="commandes"></pre>
+    <p>Les options <code>--test 1</code> et <code>--test 2</code> isolent les scénarios. Sans argument, le programme lance les deux tests. L’option <code>--image</code> écrit ou remplace <code>paysage.bmp</code>.</p>
+    <h3>Avec CMake et un compilateur C++</h3>
+    <p>CMake configure et compile le projet. CTest exécute les deux scénarios.</p>
+    <pre data-code="">cmake -S . -B build
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure</pre>
+    <h3>Lecture du résultat</h3>
+    <p>Le code de sortie vaut <code>0</code> en cas de réussite, <code>1</code> si un test ou une opération échoue et <code>2</code> pour une commande invalide.</p>
+    <p class="key">Les essais ont donné les mêmes résultats avec MinGW GCC 6.3.0 et avec MSVC 19.51 sous Windows.</p>
+  </section>
+
+  <section class="paper" data-part="Résultats">
+    <h2>Les deux tests</h2>
+    <p class="lead">Le tableau présente les compteurs au retour de chaque fonction, avant le nettoyage éventuel du test.</p>
+    <table class="results">
+    <thead><tr><th>Scénario</th><th>Version</th><th>Créations</th><th>Destructions</th><th>Vivantes</th><th>Somme RVB</th></tr></thead>
+    <tbody>
+      <tr><td>Rendu</td><td>Manuelle</td><td>1</td><td>1</td><td>0</td><td>4 377 737</td></tr>
+      <tr><td>Rendu</td><td>RAII</td><td>1</td><td>1</td><td>0</td><td>4 377 737</td></tr>
+      <tr><td>Annulation</td><td>Manuelle</td><td>1</td><td>0</td><td class="alert">1</td><td>0</td></tr>
+      <tr><td>Annulation</td><td>RAII</td><td>1</td><td>1</td><td><b>0</b></td><td>0</td></tr>
+    </tbody></table>
+    <h3>Test 1. Le rendu complet</h3>
+    <p>Chaque version crée et détruit une trame. Les sommes RVB sont égales et positives, comme l’exige le test. Cette égalité ne garantit pas celle de chaque pixel.</p>
+    <h3>Test 2. L’annulation</h3>
+    <p>Le test relève une trame vivante en version manuelle, puis la libère. RAII la détruit sans cette intervention. Les deux versions quittent la fonction avant le dessin.</p>
+    <pre data-code="controle" data-hot="3"></pre>
+    <p class="caption">Extrait de <code>tests/Scenarios.cpp</code>. La copie de <code>Suivi</code> conserve le bilan initial.</p>
+    <p class="key">Le second test affiche <code>[OK]</code> si le risque se manifeste en gestion manuelle, si le nettoyage réussit et si RAII laisse zéro trame vivante.</p>
+  </section>
+
+  <section class="paper" id="sources" data-part="Bilan">
+    <h2>Conclusion et limites</h2>
+    <p class="lead">Le propriétaire local libère la trame sur les deux chemins testés. La correction conserve la somme du dessin et supprime le besoin d’un nettoyage de secours.</p>
+    <h3>Ce que mesure le compteur</h3>
+    <p><code>Suivi</code> observe uniquement la durée de vie des objets <code>Trame</code>. Il ne mesure ni la mémoire totale du processus ni toutes les allocations de la bibliothèque standard. Pour aller plus loin, nous pourrions ajouter un test avec une exception et un outil de détection des fuites.</p>
+    <p>Sans correction et sans adresse de secours, 100 annulations dans un même processus pourraient retenir 4 800 Kio de pixels, soit environ 4,69 Mio. Cette estimation exclut les autres données de l’objet et les frais de l’allocateur.</p>
+    <h3>Références</h3>
+    <div data-sources></div>
+    <p class="fine">Le cahier des charges du mini-projet C++ 2026–2027 définit le sujet A. Les mesures proviennent des deux scénarios du projet. Le programme génère le paysage en pixels. L’illustration de couverture s’en inspire.</p>
+    <div class="signature"><span class="label" data-groupe></span><div data-equipe></div></div>
+  </section>
+</main>
+<script src="../commun/commun.js"></script>
+<script>
+const pages = document.querySelectorAll('section');
+pages.forEach((s,index)=>{
+  if(index===0) return;
+  s.insertAdjacentHTML('afterbegin','<header><span class="brand">trame<i>.</i></span><span class="label">'+s.dataset.part+'</span></header>');
+  s.insertAdjacentHTML('beforeend','<footer><span>Groupe Trame / Sujet A</span><span>'+String(index+1).padStart(2,'0')+' / 0'+pages.length+'</span></footer>');
+});
+</script>
+</body>
+</html>
